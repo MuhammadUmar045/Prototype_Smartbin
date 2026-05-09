@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartBin IQ — Campus Waste Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ─── CSS Variables ─────────────────────────────────────── */
+    :root {
+      --bg:       #0a0f1e;
+      --surface:  #0f172a;
+      --panel:    #141d32;
+      --border:   #1e2d47;
+      --accent:   #38bdf8;
+      --accent2:  #0ea5e9;
+      --emerald:  #10b981;
+      --amber:    #f59e0b;
+      --rose:     #f43f5e;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .brand { font-family: 'Syne', sans-serif; }
+    code, .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    /* ─── Animated background grid ─────────────────────────── */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridShift 20s linear infinite;
+    }
+    @keyframes gridShift {
+      0% { background-position: 0 0; }
+      100% { background-position: 40px 40px; }
+    }
+
+    /* ─── Login Screen ──────────────────────────────────────── */
+    #login-screen {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    #login-screen.hidden-out {
+      opacity: 0; transform: translateY(-30px); pointer-events: none;
+    }
+
+    .login-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 48px 44px;
+      width: 420px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 80px rgba(56,189,248,0.08), 0 30px 60px rgba(0,0,0,0.5);
+    }
+    .login-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--emerald), transparent);
+      animation: shimmer 3s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      0%, 100% { opacity: 0.5; } 50% { opacity: 1; }
+    }
+
+    .login-logo {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 36px;
+    }
+    .logo-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent2), var(--emerald));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    .field-group { margin-bottom: 20px; }
+    .field-group label {
+      display: block; font-size: 11px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    .field-group input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .field-group input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56,189,248,0.12);
+    }
+
+    .btn-primary {
+      width: 100%; padding: 14px;
+      background: linear-gradient(135deg, var(--accent2), #0284c7);
+      border: none; border-radius: 10px;
+      color: white; font-family: 'Syne', sans-serif;
+      font-size: 15px; font-weight: 600; letter-spacing: 0.02em;
+      cursor: pointer; margin-top: 8px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 20px rgba(14,165,233,0.35);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 28px rgba(14,165,233,0.45);
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .login-hint {
+      text-align: center; margin-top: 20px;
+      font-size: 12px; color: var(--muted);
+    }
+
+    /* ─── Dashboard Layout ──────────────────────────────────── */
+    #dashboard {
+      display: none;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      position: fixed; inset: 0;
+      z-index: 1;
+    }
+    #dashboard.visible { display: flex; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 240px; flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 28px 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar-brand {
+      padding: 0 24px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-nav { flex: 1; padding: 20px 12px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 14px; border-radius: 10px;
+      cursor: pointer; transition: background 0.15s, color 0.15s;
+      font-size: 14px; font-weight: 500; color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item.active {
+      background: rgba(56,189,248,0.12);
+      color: var(--accent);
+    }
+    .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .sidebar-footer { padding: 20px 12px 0; border-top: 1px solid var(--border); }
+
+    /* Status dot */
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+    }
+
+    /* Main area */
+    .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; height: 100vh; }
+
+    /* Header */
+    .dash-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .welcome-text { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+    .welcome-name { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+    .date-badge {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 999px;
+      font-size: 12px; color: var(--muted);
+    }
+
+    .btn-generate {
+      display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, #059669, #0d9488);
+      border: none; border-radius: 12px;
+      padding: 13px 24px;
+      color: white; font-family: 'Syne', sans-serif;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 20px rgba(5,150,105,0.4);
+      white-space: nowrap;
+    }
+    .btn-generate:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(5,150,105,0.5);
+    }
+    .btn-generate:disabled {
+      opacity: 0.6; cursor: default; transform: none;
+    }
+    .btn-icon { font-size: 18px; }
+
+    /* Content area */
+    .content-area { flex: 1; display: flex; gap: 0; overflow: hidden; }
+
+    /* ─── List Panel ────────────────────────────────────────── */
+    .list-panel {
+      width: 380px; flex-shrink: 0;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 18px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: 'Syne', sans-serif; font-size: 13px;
+      font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--muted);
+    }
+    .bin-count {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+      background: rgba(56,189,248,0.12); color: var(--accent);
+      padding: 3px 10px; border-radius: 999px;
+    }
+
+    .bin-list { flex: 1; overflow-y: auto; padding: 12px; }
+    .bin-list::-webkit-scrollbar { width: 4px; }
+    .bin-list::-webkit-scrollbar-track { background: transparent; }
+    .bin-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .bin-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+      margin-bottom: 10px;
+      transition: border-color 0.2s, transform 0.2s, opacity 0.3s;
+      cursor: default;
+    }
+    .bin-card:hover { border-color: rgba(56,189,248,0.3); transform: translateX(2px); }
+    .bin-card.critical { border-left: 3px solid var(--rose); }
+    .bin-card.warning  { border-left: 3px solid var(--amber); }
+    .bin-card.normal   { border-left: 3px solid var(--emerald); }
+    .bin-card.filtered-out { opacity: 0; height: 0; padding: 0; margin: 0; border: none; overflow: hidden; }
+
+    .bin-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .bin-id { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); }
+    .bin-name { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; }
+    .bin-location { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .fill-badge {
+      font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500;
+      padding: 4px 10px; border-radius: 6px;
+    }
+    .fill-badge.critical { background: rgba(244,63,94,0.15); color: var(--rose); }
+    .fill-badge.warning  { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .fill-badge.normal   { background: rgba(16,185,129,0.15); color: var(--emerald); }
+
+    .progress-track {
+      height: 6px; background: var(--panel); border-radius: 3px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 3px;
+      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .progress-fill.critical { background: linear-gradient(90deg, #e11d48, var(--rose)); }
+    .progress-fill.warning  { background: linear-gradient(90deg, #d97706, var(--amber)); }
+    .progress-fill.normal   { background: linear-gradient(90deg, #059669, var(--emerald)); }
+
+    .bin-meta { display: flex; gap: 12px; margin-top: 10px; }
+    .meta-chip {
+      font-size: 11px; color: var(--muted);
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    /* Route badge on bin card */
+    .route-badge {
+      display: none;
+      align-items: center; gap: 5px;
+      background: rgba(56,189,248,0.12); color: var(--accent);
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      padding: 3px 8px; border-radius: 5px; margin-top: 8px;
+    }
+    .route-badge.visible { display: flex; }
+
+    /* ─── Map Panel ─────────────────────────────────────────── */
+    .map-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .map-container {
+      flex: 1; position: relative; overflow: hidden;
+      background: #060d1f;
+    }
+
+    /* Campus map SVG */
+    #campus-map {
+      width: 100%; height: 100%;
+    }
+
+    /* Bin pins on map */
+    .map-pin {
+      cursor: pointer;
+      transition: transform 0.2s;
+      transform-origin: center;
+    }
+    .map-pin:hover { transform: scale(1.15); }
+    .map-pin .pin-circle { transition: fill 0.3s; }
+
+    /* Route path animation */
+    .route-path {
+      stroke-dasharray: 2000;
+      stroke-dashoffset: 2000;
+      transition: stroke-dashoffset 1.5s ease-in-out;
+    }
+    .route-path.animated { stroke-dashoffset: 0; }
+
+    /* ─── Banner ────────────────────────────────────────────── */
+    .success-banner {
+      position: fixed; bottom: -80px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(135deg, #065f46, #0d9488);
+      border: 1px solid #10b981; border-radius: 14px;
+      padding: 14px 28px; max-width: 600px; width: 90%;
+      display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 20px 50px rgba(16,185,129,0.3);
+      transition: bottom 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 200;
+    }
+    .success-banner.shown { bottom: 32px; }
+    .banner-icon { font-size: 22px; }
+    .banner-text { flex: 1; }
+    .banner-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; }
+    .banner-sub { font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 2px; }
+    .banner-close {
+      cursor: pointer; opacity: 0.7; font-size: 18px;
+      transition: opacity 0.15s;
+    }
+    .banner-close:hover { opacity: 1; }
+
+    /* ─── Loading overlay ───────────────────────────────────── */
+    .loading-overlay {
+      position: fixed; inset: 0; z-index: 150;
+      background: rgba(10,15,30,0.85);
+      display: none; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .loading-overlay.active { display: flex; }
+
+    .loading-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px; padding: 40px 48px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(56,189,248,0.1);
+    }
+    .spinner {
+      width: 56px; height: 56px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-title {
+      font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .loading-sub { font-size: 13px; color: var(--muted); }
+    .loading-steps { margin-top: 16px; }
+    .loading-step {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+      color: var(--muted); margin-bottom: 4px;
+      opacity: 0; animation: fadeIn 0.4s ease forwards;
+    }
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    /* ─── Stats bar ─────────────────────────────────────────── */
+    .stats-bar {
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: flex; padding: 12px 20px; gap: 0;
+      flex-shrink: 0;
+    }
+    .stat-item {
+      flex: 1; text-align: center; padding: 0 16px;
+      border-right: 1px solid var(--border);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-val {
+      font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .stat-val.green { color: var(--emerald); }
+    .stat-val.amber { color: var(--amber); }
+    .stat-val.red { color: var(--rose); }
+
+    /* Map legend */
+    .map-legend {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(10,15,30,0.85); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px;
+      backdrop-filter: blur(8px);
+    }
+    .legend-title {
+      font-family: 'Syne', sans-serif; font-size: 10px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; color: var(--muted); margin-bottom: 6px;
+    }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* Scrollbar for bin list - Firefox */
+    .bin-list { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+    /* Entry animation for dashboard */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: slideUp 0.5s ease forwards; }
+
+    /* Route order number */
+    .route-order {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      font-weight: 500;
+    }
+
+    /* Alt views */
+    .alt-view {
+      flex: 1; overflow-y: auto; background: var(--bg);
+    }
+    .alt-view::-webkit-scrollbar { width: 4px; }
+    .alt-view::-webkit-scrollbar-track { background: transparent; }
+    .alt-view::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    #content-area-dashboard { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+  </style>
+</head>
+<body>
+
+<!-- Animated background grid -->
+<div class="bg-grid"></div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     LOGIN SCREEN
+═══════════════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">🗑</div>
+      <div>
+        <div class="brand" style="font-size:18px;font-weight:800;line-height:1.1">SmartBin <span style="color:var(--accent)">IQ</span></div>
+        <div style="font-size:11px;color:var(--muted);letter-spacing:0.06em">CAMPUS WASTE INTELLIGENCE</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:28px">
+      <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:6px">Staff Portal</div>
+      <div style="font-size:13px;color:var(--muted)">Sign in with your university credentials to continue.</div>
+    </div>
+
+    <div class="field-group">
+      <label>Employee ID</label>
+      <input type="text" id="emp-id" placeholder="e.g. JAN-0042" value="JAN-0042"/>
+    </div>
+    <div class="field-group">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="••••••••" value="password"/>
+    </div>
+
+    <button class="btn-primary" onclick="doLogin()">Sign In →</button>
+
+    <p class="login-hint">Demo prototype — any credentials will work</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     LOADING OVERLAY
+═══════════════════════════════════════════════════════════════ -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-card">
+    <div class="spinner"></div>
+    <div class="loading-title">Calculating Optimal Path...</div>
+    <div class="loading-sub">Running Dijkstra's shortest-path algorithm</div>
+    <div class="loading-steps" id="loading-steps"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SUCCESS BANNER
+═══════════════════════════════════════════════════════════════ -->
+<div class="success-banner" id="success-banner">
+  <div class="banner-icon">✅</div>
+  <div class="banner-text">
+    <div class="banner-title">Optimized Route Generated Successfully</div>
+    <div class="banner-sub" id="banner-sub">Estimated time saved: 45 minutes · 4 bins flagged · Route: 2.3 km</div>
+  </div>
+  <div class="banner-close" onclick="closeBanner()">✕</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="logo-icon" style="width:36px;height:36px;font-size:16px;border-radius:10px">🗑</div>
+        <div>
+          <div class="brand" style="font-size:16px;font-weight:800">SmartBin <span style="color:var(--accent)">IQ</span></div>
+          <div style="font-size:10px;color:var(--muted);letter-spacing:0.05em">CAMPUS SYSTEM</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:14px">
+        <div class="status-dot"></div>
+        <span style="font-size:11px;color:var(--muted)">All sensors online</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-view="dashboard" onclick="setNav(this)">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" data-view="assets" onclick="setNav(this)">
+        <span class="nav-icon">🗺️</span> Manage Assets
+      </div>
+      <div class="nav-item" data-view="log" onclick="setNav(this)">
+        <span class="nav-icon">📋</span> Collection Log
+      </div>
+      <div class="nav-item" data-view="analytics" onclick="setNav(this)">
+        <span class="nav-icon">📈</span> Analytics
+      </div>
+      <div class="nav-item" data-view="settings" onclick="setNav(this)">
+        <span class="nav-icon">⚙️</span> Settings
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="doLogout()">
+        <span class="nav-icon">🚪</span> Logout
+      </div>
+      <div style="padding:12px 14px 0;font-size:10px;color:var(--muted)">
+        v2.4.1 · Build 20240509
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main-area">
+
+    <!-- Header -->
+    <header class="dash-header">
+      <div>
+        <div class="welcome-text">Good morning,</div>
+        <div class="welcome-name">Janitor Ahmad Raza &nbsp;<span style="color:var(--muted);font-weight:400;font-size:16px">/ Sector B–D</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="date-badge">
+          <span>📅</span>
+          <span id="current-date"></span>
+        </div>
+        <button class="btn-generate" id="generate-btn" onclick="generateRoute()">
+          <span class="btn-icon">🧭</span>
+          Generate Optimized Route
+        </button>
+      </div>
+    </header>
+
+    <!-- Content split -->
+    <div class="content-area" id="content-area-dashboard">
+
+      <!-- LEFT: Bin List -->
+      <div class="list-panel">
+        <div class="panel-header">
+          <span class="panel-title">Bin Status Monitor</span>
+          <span class="bin-count" id="bin-count-label">12 bins</span>
+        </div>
+        <div class="bin-list" id="bin-list">
+          <!-- Bin cards injected by JS -->
+        </div>
+
+        <!-- Stats bar inside list panel -->
+        <div class="stats-bar">
+          <div class="stat-item">
+            <div class="stat-val green" id="stat-normal">0</div>
+            <div class="stat-label">Normal</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val amber" id="stat-warning">0</div>
+            <div class="stat-label">Warning</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val red" id="stat-critical">0</div>
+            <div class="stat-label">Critical</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Map -->
+      <div class="map-panel">
+        <div class="panel-header" style="background:var(--panel)">
+          <span class="panel-title">Campus Map View</span>
+          <span style="font-size:11px;color:var(--muted)">University of Technology · Main Campus</span>
+        </div>
+        <div class="map-container">
+          <!-- SVG campus map -->
+          <svg id="campus-map" viewBox="0 0 800 520" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+            <!-- ── Background ── -->
+            <rect width="800" height="520" fill="#060d1f"/>
+
+            <!-- ── Green areas / lawns ── -->
+            <ellipse cx="400" cy="260" rx="180" ry="120" fill="#0a1a10" opacity="0.8"/>
+            <rect x="60" y="150" width="130" height="100" rx="6" fill="#071510" opacity="0.7"/>
+            <rect x="610" y="360" width="120" height="90" rx="6" fill="#071510" opacity="0.7"/>
+            <ellipse cx="700" cy="120" rx="70" ry="50" fill="#071510" opacity="0.6"/>
+
+            <!-- ── Roads ── -->
+            <!-- Horizontal main road -->
+            <rect x="0" y="248" width="800" height="24" fill="#0d1829" rx="2"/>
+            <!-- Vertical main road -->
+            <rect x="388" y="0" width="24" height="520" fill="#0d1829" rx="2"/>
+            <!-- Secondary roads -->
+            <rect x="0" y="380" width="800" height="14" fill="#0c1525" rx="1"/>
+            <rect x="0" y="130" width="800" height="14" fill="#0c1525" rx="1"/>
+            <rect x="160" y="0" width="14" height="520" fill="#0c1525" rx="1"/>
+            <rect x="626" y="0" width="14" height="520" fill="#0c1525" rx="1"/>
+
+            <!-- Road center lines (dashed) -->
+            <line x1="0" y1="260" x2="800" y2="260" stroke="#1e2d47" stroke-width="1" stroke-dasharray="16 12"/>
+            <line x1="400" y1="0" x2="400" y2="520" stroke="#1e2d47" stroke-width="1" stroke-dasharray="16 12"/>
+
+            <!-- ── Buildings ── -->
+            <!-- Library -->
+            <rect x="40" y="50" width="110" height="70" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="95" y="82" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">LIBRARY</text>
+            <text x="95" y="94" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK A</text>
+
+            <!-- Admin Block -->
+            <rect x="200" y="50" width="140" height="70" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="270" y="82" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">ADMIN BLOCK</text>
+            <text x="270" y="94" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">MAIN BLDG</text>
+
+            <!-- Cafeteria -->
+            <rect x="450" y="50" width="120" height="70" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="510" y="82" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">CAFETERIA</text>
+            <text x="510" y="94" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK C</text>
+
+            <!-- Science Block -->
+            <rect x="640" y="50" width="130" height="70" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="705" y="82" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">SCIENCE BLOCK</text>
+            <text x="705" y="94" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK D</text>
+
+            <!-- Engineering -->
+            <rect x="40" y="290" width="110" height="80" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="95" y="327" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">ENGINEERING</text>
+            <text x="95" y="339" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK E</text>
+
+            <!-- Sports Complex -->
+            <rect x="200" y="400" width="150" height="90" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="275" y="442" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">SPORTS COMPLEX</text>
+            <text x="275" y="454" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK F</text>
+
+            <!-- Hostel -->
+            <rect x="450" y="400" width="120" height="90" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="510" y="442" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">HOSTEL</text>
+            <text x="510" y="454" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK G</text>
+
+            <!-- Medical Center -->
+            <rect x="640" y="290" width="130" height="80" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="705" y="327" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">MEDICAL CTR</text>
+            <text x="705" y="339" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK H</text>
+
+            <!-- Auditorium -->
+            <rect x="640" y="400" width="130" height="90" rx="4" fill="#0f1e35" stroke="#1a2f50" stroke-width="1.5"/>
+            <text x="705" y="442" text-anchor="middle" fill="#4a6b8a" font-family="IBM Plex Mono" font-size="8">AUDITORIUM</text>
+            <text x="705" y="454" text-anchor="middle" fill="#2a4a6a" font-family="IBM Plex Mono" font-size="7">BLOCK I</text>
+
+            <!-- Central plaza label -->
+            <text x="400" y="258" text-anchor="middle" fill="#1e3a5a" font-family="IBM Plex Mono" font-size="9" letter-spacing="3">CENTRAL PLAZA</text>
+
+            <!-- ── Route path (drawn on top of roads) ── -->
+            <!-- Will be animated when route is generated -->
+            <path id="route-path" class="route-path" d=""
+              fill="none" stroke="#38bdf8" stroke-width="3.5"
+              stroke-linecap="round" stroke-linejoin="round"
+              stroke-dasharray="10 6"
+              opacity="0.85"
+              filter="url(#glowFilter)"/>
+
+            <!-- ── Bin Pins (injected by JS) ── -->
+            <g id="map-pins"></g>
+
+            <!-- ── Glow filter ── -->
+            <defs>
+              <filter id="glowFilter" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="pinGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+          </svg>
+
+          <!-- Map Legend -->
+          <div class="map-legend">
+            <div class="legend-title">Fill Levels</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div> Normal (&lt;50%)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> Warning (50–79%)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f43f5e"></div> Critical (≥80%)</div>
+            <div class="legend-item" id="route-legend" style="display:none">
+              <div style="width:24px;height:3px;background:linear-gradient(90deg,transparent,#38bdf8,transparent);margin:0 -7px 0 -2px"></div>
+              Optimized Route
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end content-area (dashboard view) -->
+
+    <!-- ── Manage Assets View ── -->
+    <div id="view-assets" class="alt-view" style="display:none">
+      <div style="padding:40px;max-width:900px;margin:0 auto">
+        <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:8px">Manage Assets</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:32px">Register, edit, and decommission smart bin hardware units.</p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+          <div class="asset-stat-card" style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;text-align:center">
+            <div style="font-size:36px;font-family:'Syne',sans-serif;font-weight:800;color:var(--accent)">12</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Total Bins Registered</div>
+          </div>
+          <div class="asset-stat-card" style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;text-align:center">
+            <div style="font-size:36px;font-family:'Syne',sans-serif;font-weight:800;color:var(--emerald)">12</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Sensors Online</div>
+          </div>
+          <div class="asset-stat-card" style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;text-align:center">
+            <div style="font-size:36px;font-family:'Syne',sans-serif;font-weight:800;color:var(--amber)">0</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Offline / Faulty</div>
+          </div>
+        </div>
+        <div style="margin-top:28px;background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid var(--border);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">Registered Hardware</div>
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr style="border-bottom:1px solid var(--border)">
+              <th style="padding:12px 20px;text-align:left;font-size:11px;color:var(--muted);font-weight:500">Bin ID</th>
+              <th style="padding:12px 20px;text-align:left;font-size:11px;color:var(--muted);font-weight:500">Location</th>
+              <th style="padding:12px 20px;text-align:left;font-size:11px;color:var(--muted);font-weight:500">Sensor Model</th>
+              <th style="padding:12px 20px;text-align:left;font-size:11px;color:var(--muted);font-weight:500">Status</th>
+              <th style="padding:12px 20px;text-align:left;font-size:11px;color:var(--muted);font-weight:500">Battery</th>
+            </tr></thead>
+            <tbody id="assets-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Collection Log View ── -->
+    <div id="view-log" class="alt-view" style="display:none">
+      <div style="padding:40px;max-width:900px;margin:0 auto">
+        <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:8px">Collection Log</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:32px">Historical record of all bin-emptying events.</p>
+        <div style="background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid var(--border);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">Recent Events</div>
+          <div id="log-entries" style="padding:12px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Analytics View ── -->
+    <div id="view-analytics" class="alt-view" style="display:none">
+      <div style="padding:40px;max-width:900px;margin:0 auto">
+        <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:8px">Analytics</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:32px">Fill-level trends and collection efficiency metrics.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px">
+            <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);margin-bottom:16px">Average Fill by Block</div>
+            <div id="analytics-bars"></div>
+          </div>
+          <div style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px">
+            <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);margin-bottom:16px">Weekly Collections</div>
+            <div id="weekly-chart" style="display:flex;align-items:flex-end;gap:8px;height:140px;padding-top:8px"></div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Mon</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Tue</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Wed</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Thu</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Fri</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Sat</div>
+              <div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">Sun</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Settings View ── -->
+    <div id="view-settings" class="alt-view" style="display:none">
+      <div style="padding:40px;max-width:700px;margin:0 auto">
+        <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:8px">Settings</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:32px">System configuration and account preferences.</p>
+        <div style="background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid var(--border);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">Alert Thresholds</div>
+          <div style="padding:20px;display:flex;flex-direction:column;gap:18px">
+            <div>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Critical Fill Threshold</label>
+              <div style="display:flex;align-items:center;gap:12px">
+                <input type="range" min="50" max="100" value="80" style="flex:1;accent-color:var(--rose)" oninput="this.nextElementSibling.textContent=this.value+'%'"/>
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--rose);width:40px">80%</span>
+              </div>
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Warning Fill Threshold</label>
+              <div style="display:flex;align-items:center;gap:12px">
+                <input type="range" min="20" max="79" value="50" style="flex:1;accent-color:var(--amber)" oninput="this.nextElementSibling.textContent=this.value+'%'"/>
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--amber);width:40px">50%</span>
+              </div>
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Sensor Poll Interval</label>
+              <select style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;width:100%">
+                <option>Every 5 minutes</option><option>Every 10 minutes</option><option selected>Every 15 minutes</option><option>Every 30 minutes</option>
+              </select>
+            </div>
+          </div>
+          <div style="padding:16px 20px;border-top:1px solid var(--border)">
+            <button onclick="alert('Settings saved!')" style="background:linear-gradient(135deg,var(--accent2),#0284c7);border:none;border-radius:8px;padding:10px 22px;color:white;font-family:'Syne',sans-serif;font-weight:600;font-size:13px;cursor:pointer">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main-area -->
+</div><!-- end dashboard -->
+
+<script>
+/* ════════════════════════════════════════════════════════════════
+   MOCK DATA — Edit bin names, locations, and fill percentages here
+════════════════════════════════════════════════════════════════ */
+const BINS = [
+  // id, name, location, fill%, mapX, mapY, lastEmptied
+  { id:'A1', name:'Bin A1', location:'Main Library',       fill:92, x:95,  y:100, last:'2h ago' },
+  { id:'A2', name:'Bin A2', location:'Library Entrance',   fill:38, x:95,  y:140, last:'1h ago' },
+  { id:'B1', name:'Bin B1', location:'Cafeteria',          fill:85, x:510, y:100, last:'3h ago' },
+  { id:'B2', name:'Bin B2', location:'Cafeteria Exit',     fill:47, x:510, y:145, last:'2h ago' },
+  { id:'C1', name:'Bin C1', location:'Science Block',      fill:88, x:705, y:100, last:'4h ago' },
+  { id:'C2', name:'Bin C2', location:'Science Corridor',   fill:61, x:705, y:145, last:'3h ago' },
+  { id:'D1', name:'Bin D1', location:'Engineering Block',  fill:23, x:95,  y:330, last:'30m ago'},
+  { id:'D2', name:'Bin D2', location:'Eng. Workshop',      fill:73, x:95,  y:375, last:'1h ago' },
+  { id:'E1', name:'Bin E1', location:'Sports Complex',     fill:55, x:275, y:445, last:'2h ago' },
+  { id:'E2', name:'Bin E2', location:'Sports Entrance',    fill:82, x:275, y:400, last:'5h ago' },
+  { id:'F1', name:'Bin F1', location:'Hostel Block',       fill:19, x:510, y:445, last:'1h ago' },
+  { id:'F2', name:'Bin F2', location:'Medical Centre',     fill:91, x:705, y:330, last:'6h ago' },
+];
+
+/* ════════════════════════════════════════════════════════════════
+   ROUTE ORDER for critical bins — sequence defines the walking path
+   (indices into the BINS array, only bins with fill ≥ 80%)
+════════════════════════════════════════════════════════════════ */
+// Will be computed dynamically based on which bins are critical
+
+/* ════════════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════════════ */
+let routeGenerated = false;
+
+/* ════════════════════════════════════════════════════════════════
+   UTILS
+════════════════════════════════════════════════════════════════ */
+function getLevel(fill) {
+  if (fill >= 80) return 'critical';
+  if (fill >= 50) return 'warning';
+  return 'normal';
+}
+
+function getColor(fill) {
+  if (fill >= 80) return '#f43f5e';
+  if (fill >= 50) return '#f59e0b';
+  return '#10b981';
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LOGIN
+════════════════════════════════════════════════════════════════ */
+function doLogin() {
+  const screen = document.getElementById('login-screen');
+  const dash   = document.getElementById('dashboard');
+
+  screen.classList.add('hidden-out');
+  setTimeout(() => {
+    screen.style.display = 'none';
+    dash.style.display = 'flex';
+    dash.classList.add('visible');
+    initDashboard();
+  }, 600);
+}
+
+function doLogout() {
+  location.reload();
+}
+
+// Allow Enter key on login
+document.getElementById('password').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+/* ════════════════════════════════════════════════════════════════
+   SIDEBAR NAV — view switching
+════════════════════════════════════════════════════════════════ */
+// Map of nav data-view values → elements to show/hide
+const VIEW_MAP = {
+  dashboard: 'content-area-dashboard',
+  assets:    'view-assets',
+  log:       'view-log',
+  analytics: 'view-analytics',
+  settings:  'view-settings',
+};
+
+function setNav(el) {
+  // Active state
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+
+  const view = el.getAttribute('data-view') || 'dashboard';
+
+  // Hide all views
+  Object.values(VIEW_MAP).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+
+  // Show the selected view
+  const target = document.getElementById(VIEW_MAP[view]);
+  if (target) {
+    target.style.display = view === 'dashboard' ? 'flex' : 'block';
+  }
+
+  // Populate sub-views on first open
+  if (view === 'assets')    populateAssets();
+  if (view === 'log')       populateLog();
+  if (view === 'analytics') populateAnalytics();
+}
+
+/* ════════════════════════════════════════════════════════════════
+   DASHBOARD INIT
+════════════════════════════════════════════════════════════════ */
+function initDashboard() {
+  setCurrentDate();
+  renderBinList(BINS);
+  renderMapPins(BINS);
+  updateStats();
+}
+
+function setCurrentDate() {
+  const now = new Date();
+  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('current-date').textContent = now.toLocaleDateString('en-GB', opts);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   RENDER BIN LIST
+════════════════════════════════════════════════════════════════ */
+function renderBinList(bins, routeOrder = null) {
+  const container = document.getElementById('bin-list');
+  container.innerHTML = '';
+
+  bins.forEach((bin, i) => {
+    const lvl = getLevel(bin.fill);
+    const routeIdx = routeOrder ? routeOrder.indexOf(i) : -1;
+    const isOnRoute = routeIdx !== -1;
+
+    const card = document.createElement('div');
+    card.className = `bin-card ${lvl} animate-in`;
+    card.style.animationDelay = `${i * 50}ms`;
+    card.id = `bin-card-${bin.id}`;
+
+    card.innerHTML = `
+      <div class="bin-top">
+        <div>
+          <div class="bin-id mono">ID: BIN-${bin.id}</div>
+          <div class="bin-name">${bin.name}</div>
+          <div class="bin-location">📍 ${bin.location}</div>
+        </div>
+        <div class="fill-badge ${lvl}">${bin.fill}%</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill ${lvl}" style="width:${bin.fill}%"></div>
+      </div>
+      <div class="bin-meta">
+        <span class="meta-chip">🕐 Emptied ${bin.last}</span>
+        <span class="meta-chip" style="color:${getColor(bin.fill)}">
+          ${lvl === 'critical' ? '🔴 Action Required' : lvl === 'warning' ? '🟡 Monitor' : '🟢 OK'}
+        </span>
+      </div>
+      ${isOnRoute ? `
+        <div class="route-badge visible">
+          <span>🧭</span>
+          <span>Stop #${routeIdx + 1} on optimized route</span>
+        </div>` : ''}
+    `;
+    container.appendChild(card);
+  });
+
+  // Update count label
+  document.getElementById('bin-count-label').textContent = `${bins.length} bins`;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   UPDATE STATS
+════════════════════════════════════════════════════════════════ */
+function updateStats() {
+  const normal   = BINS.filter(b => b.fill < 50).length;
+  const warning  = BINS.filter(b => b.fill >= 50 && b.fill < 80).length;
+  const critical = BINS.filter(b => b.fill >= 80).length;
+  document.getElementById('stat-normal').textContent   = normal;
+  document.getElementById('stat-warning').textContent  = warning;
+  document.getElementById('stat-critical').textContent = critical;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   RENDER MAP PINS
+════════════════════════════════════════════════════════════════ */
+function renderMapPins(bins) {
+  const g = document.getElementById('map-pins');
+  g.innerHTML = '';
+
+  bins.forEach(bin => {
+    const color = getColor(bin.fill);
+    const isCritical = bin.fill >= 80;
+
+    // Pin group
+    const pinG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    pinG.classList.add('map-pin');
+    pinG.setAttribute('transform', `translate(${bin.x}, ${bin.y})`);
+    pinG.setAttribute('id', `pin-${bin.id}`);
+
+    // Pulse ring for critical bins
+    if (isCritical) {
+      const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      pulse.setAttribute('cx', '0'); pulse.setAttribute('cy', '0');
+      pulse.setAttribute('r', '14');
+      pulse.setAttribute('fill', 'none');
+      pulse.setAttribute('stroke', color);
+      pulse.setAttribute('stroke-width', '1.5');
+      pulse.setAttribute('opacity', '0.4');
+      pulse.innerHTML = `<animate attributeName="r" values="12;20;12" dur="2s" repeatCount="indefinite"/>
+                         <animate attributeName="opacity" values="0.5;0;0.5" dur="2s" repeatCount="indefinite"/>`;
+      pinG.appendChild(pulse);
+    }
+
+    // Outer circle
+    const outer = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    outer.setAttribute('cx', '0'); outer.setAttribute('cy', '0'); outer.setAttribute('r', '11');
+    outer.setAttribute('fill', color); outer.setAttribute('opacity', '0.2');
+    pinG.appendChild(outer);
+
+    // Inner circle
+    const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    inner.setAttribute('cx', '0'); inner.setAttribute('cy', '0'); inner.setAttribute('r', '7');
+    inner.setAttribute('fill', color); inner.classList.add('pin-circle');
+    inner.setAttribute('filter', 'url(#pinGlow)');
+    pinG.appendChild(inner);
+
+    // Bin icon (text)
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    icon.setAttribute('x', '0'); icon.setAttribute('y', '4');
+    icon.setAttribute('text-anchor', 'middle');
+    icon.setAttribute('font-size', '8'); icon.setAttribute('fill', 'white');
+    icon.textContent = '🗑';
+    pinG.appendChild(icon);
+
+    // Label
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', '0'); label.setAttribute('y', '24');
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'IBM Plex Mono, monospace');
+    label.setAttribute('fill', color);
+    label.textContent = bin.id;
+    pinG.appendChild(label);
+
+    g.appendChild(pinG);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   GENERATE ROUTE
+════════════════════════════════════════════════════════════════ */
+function generateRoute() {
+  if (routeGenerated) return;
+  document.getElementById('generate-btn').disabled = true;
+
+  // Show loading overlay
+  const overlay = document.getElementById('loading-overlay');
+  overlay.classList.add('active');
+
+  // Animated loading steps
+  const steps = [
+    '> Fetching sensor data from 12 nodes...',
+    '> Applying fill-level threshold filter (≥ 80%)...',
+    '> Building campus graph topology...',
+    '> Running Dijkstra shortest-path...',
+    '> Optimizing route sequence...',
+    '> Route computation complete ✓'
+  ];
+  const stepsEl = document.getElementById('loading-steps');
+  stepsEl.innerHTML = '';
+  steps.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'loading-step';
+    div.style.animationDelay = `${i * 280}ms`;
+    div.textContent = s;
+    div.style.color = i === steps.length - 1 ? '#10b981' : '';
+    stepsEl.appendChild(div);
+  });
+
+  // After 2.2 seconds, apply the route
+  setTimeout(() => {
+    overlay.classList.remove('active');
+    applyRoute();
+  }, 2200);
+}
+
+function applyRoute() {
+  routeGenerated = true;
+
+  // Get critical bins and their indices
+  const criticalBins = BINS
+    .map((b, i) => ({ ...b, origIdx: i }))
+    .filter(b => b.fill >= 80);
+
+  // Determine route order (greedy nearest-neighbor starting from first critical bin)
+  const ordered = computeRouteOrder(criticalBins);
+
+  // Build the map-index route for the full BINS array
+  const routeOrder = ordered.map(b => b.origIdx);
+
+  // 1. Filter list to show only critical bins, with route badges
+  renderBinList(criticalBins, ordered.map((_, i) => i));
+  document.getElementById('bin-count-label').textContent = `${criticalBins.length} critical bins`;
+
+  // 2. Draw route path on map
+  drawRoutePath(ordered);
+
+  // 3. Dim non-critical pins on the map
+  BINS.forEach((bin, i) => {
+    const pin = document.getElementById(`pin-${bin.id}`);
+    if (pin) {
+      if (bin.fill < 80) {
+        pin.style.opacity = '0.3';
+      } else {
+        pin.style.filter = 'brightness(1.4)';
+      }
+    }
+  });
+
+  // 4. Show route number badges on critical pins
+  ordered.forEach((bin, i) => {
+    addRouteNumber(bin, i + 1);
+  });
+
+  // 5. Show legend
+  document.getElementById('route-legend').style.display = 'flex';
+
+  // 6. Show success banner
+  setTimeout(() => {
+    document.getElementById('success-banner').classList.add('shown');
+  }, 400);
+}
+
+/* Simple greedy nearest-neighbor path ordering */
+function computeRouteOrder(bins) {
+  if (bins.length === 0) return [];
+  const remaining = [...bins];
+  const ordered = [remaining.splice(0, 1)[0]];
+  while (remaining.length > 0) {
+    const last = ordered[ordered.length - 1];
+    let minDist = Infinity, minIdx = 0;
+    remaining.forEach((b, i) => {
+      const d = Math.hypot(b.x - last.x, b.y - last.y);
+      if (d < minDist) { minDist = d; minIdx = i; }
+    });
+    ordered.push(remaining.splice(minIdx, 1)[0]);
+  }
+  return ordered;
+}
+
+function drawRoutePath(orderedBins) {
+  if (orderedBins.length < 2) return;
+
+  // Build SVG path following road grid (right-angle turns)
+  let d = `M ${orderedBins[0].x} ${orderedBins[0].y}`;
+  for (let i = 1; i < orderedBins.length; i++) {
+    const prev = orderedBins[i - 1];
+    const curr = orderedBins[i];
+    // Route via horizontal then vertical (L-shape along roads)
+    d += ` L ${curr.x} ${prev.y} L ${curr.x} ${curr.y}`;
+  }
+
+  const path = document.getElementById('route-path');
+  path.setAttribute('d', d);
+
+  // Compute path length for dash animation
+  requestAnimationFrame(() => {
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = len;
+    path.style.strokeDashoffset = len;
+    requestAnimationFrame(() => {
+      path.style.transition = 'stroke-dashoffset 2s cubic-bezier(0.4,0,0.2,1)';
+      path.style.strokeDashoffset = 0;
+    });
+  });
+}
+
+function addRouteNumber(bin, num) {
+  const g = document.getElementById('map-pins');
+  const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  badge.setAttribute('transform', `translate(${bin.x + 12}, ${bin.y - 12})`);
+
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', '-8'); rect.setAttribute('y', '-8');
+  rect.setAttribute('width', '16'); rect.setAttribute('height', '16');
+  rect.setAttribute('rx', '8'); rect.setAttribute('fill', '#38bdf8');
+  badge.appendChild(rect);
+
+  const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  text.setAttribute('x', '0'); text.setAttribute('y', '4');
+  text.setAttribute('text-anchor', 'middle');
+  text.setAttribute('font-size', '9'); text.setAttribute('font-weight', '700');
+  text.setAttribute('fill', '#0a0f1e');
+  text.setAttribute('font-family', 'IBM Plex Mono, monospace');
+  text.textContent = num;
+  badge.appendChild(text);
+
+  g.appendChild(badge);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   BANNER CLOSE
+════════════════════════════════════════════════════════════════ */
+function closeBanner() {
+  document.getElementById('success-banner').classList.remove('shown');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   POPULATE: ASSETS TABLE
+════════════════════════════════════════════════════════════════ */
+const SENSOR_MODELS = ['SmartFill v2.1', 'BinSense Pro', 'UltraScan 3', 'FillGuard X'];
+const BATTERIES     = ['97%','84%','72%','91%','65%','88%','43%','100%','78%','55%','92%','39%'];
+
+function populateAssets() {
+  const tbody = document.getElementById('assets-table-body');
+  if (tbody.children.length) return; // already populated
+  BINS.forEach((bin, i) => {
+    const bat = parseInt(BATTERIES[i]);
+    const batColor = bat > 60 ? 'var(--emerald)' : bat > 30 ? 'var(--amber)' : 'var(--rose)';
+    const row = document.createElement('tr');
+    row.style.borderBottom = '1px solid var(--border)';
+    row.innerHTML = `
+      <td style="padding:12px 20px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">BIN-${bin.id}</td>
+      <td style="padding:12px 20px;font-size:13px">${bin.location}</td>
+      <td style="padding:12px 20px;font-size:12px;color:var(--muted)">${SENSOR_MODELS[i % SENSOR_MODELS.length]}</td>
+      <td style="padding:12px 20px">
+        <span style="background:rgba(16,185,129,0.15);color:var(--emerald);font-size:11px;padding:3px 10px;border-radius:999px">● Online</span>
+      </td>
+      <td style="padding:12px 20px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:${batColor}">${BATTERIES[i]}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   POPULATE: COLLECTION LOG
+════════════════════════════════════════════════════════════════ */
+const LOG_EVENTS = [
+  { bin:'A1', loc:'Main Library',     time:'Today, 07:12 AM', staff:'Ahmad Raza',   fill:91 },
+  { bin:'C1', loc:'Science Block',    time:'Today, 06:50 AM', staff:'Fatima Malik',  fill:87 },
+  { bin:'F2', loc:'Medical Centre',   time:'Yesterday, 4:30 PM', staff:'Ahmad Raza', fill:94 },
+  { bin:'E2', loc:'Sports Entrance',  time:'Yesterday, 2:15 PM', staff:'Usman Khan',  fill:83 },
+  { bin:'B1', loc:'Cafeteria',        time:'Yesterday, 11:00 AM',staff:'Fatima Malik',fill:89 },
+  { bin:'A1', loc:'Main Library',     time:'2 days ago',      staff:'Ahmad Raza',   fill:88 },
+  { bin:'C2', loc:'Science Corridor', time:'2 days ago',      staff:'Usman Khan',   fill:76 },
+];
+
+function populateLog() {
+  const container = document.getElementById('log-entries');
+  if (container.children.length) return;
+  LOG_EVENTS.forEach(ev => {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;align-items:center;gap:14px;padding:12px 8px;border-bottom:1px solid var(--border)';
+    div.innerHTML = `
+      <div style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.15);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🗑</div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500">BIN-${ev.bin} — ${ev.loc}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Emptied by ${ev.staff} · Was ${ev.fill}% full</div>
+      </div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);text-align:right">${ev.time}</div>
+      <span style="background:rgba(16,185,129,0.12);color:var(--emerald);font-size:11px;padding:3px 10px;border-radius:6px">Done</span>
+    `;
+    container.appendChild(div);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   POPULATE: ANALYTICS
+════════════════════════════════════════════════════════════════ */
+function populateAnalytics() {
+  // Block fill bars
+  const barsEl = document.getElementById('analytics-bars');
+  if (barsEl.children.length) return;
+  const blocks = [
+    { name:'Block A (Library)',    avg: Math.round((BINS[0].fill+BINS[1].fill)/2) },
+    { name:'Block C (Cafeteria)',  avg: Math.round((BINS[2].fill+BINS[3].fill)/2) },
+    { name:'Block D (Science)',    avg: Math.round((BINS[4].fill+BINS[5].fill)/2) },
+    { name:'Block E (Engineering)',avg: Math.round((BINS[6].fill+BINS[7].fill)/2) },
+    { name:'Block F (Sports)',     avg: Math.round((BINS[8].fill+BINS[9].fill)/2) },
+    { name:'Block G (Hostel)',     avg: Math.round((BINS[10].fill+BINS[11].fill)/2) },
+  ];
+  blocks.forEach(b => {
+    const col = b.avg >= 80 ? 'var(--rose)' : b.avg >= 50 ? 'var(--amber)' : 'var(--emerald)';
+    const div = document.createElement('div');
+    div.style.marginBottom = '14px';
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+        <span style="font-size:12px;color:var(--muted)">${b.name}</span>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:${col}">${b.avg}%</span>
+      </div>
+      <div style="height:7px;background:var(--surface);border-radius:4px;overflow:hidden">
+        <div style="height:100%;width:${b.avg}%;background:${col};border-radius:4px;transition:width 0.8s ease"></div>
+      </div>`;
+    barsEl.appendChild(div);
+  });
+
+  // Weekly bar chart
+  const weekEl = document.getElementById('weekly-chart');
+  if (weekEl.children.length) return;
+  const counts = [8, 12, 7, 15, 11, 5, 3]; // collections per day
+  const max = Math.max(...counts);
+  counts.forEach(c => {
+    const col = c === max ? 'var(--accent)' : 'rgba(56,189,248,0.35)';
+    const ht  = Math.round((c / max) * 120);
+    const div = document.createElement('div');
+    div.style.cssText = `flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px`;
+    div.innerHTML = `
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)">${c}</span>
+      <div style="width:100%;height:${ht}px;background:${col};border-radius:4px 4px 0 0;transition:height 0.6s ease"></div>`;
+    weekEl.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
